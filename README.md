@@ -2,7 +2,7 @@
 
 A reproducible computer vision course project on dense stereo reconstruction. The pipeline takes two rectified photographs and their calibration, estimates horizontal disparity, and exports metric depth and a colored point cloud in the left camera frame.
 
-![Rotating Motorcycle reconstruction](results/cloud_rotation.gif)
+![Optimized Motorcycle reconstruction](results/optimized/cloud_rotation.gif)
 
 ## Requirements
 
@@ -27,7 +27,27 @@ BM and SGBM are classical geometric algorithms. They estimate correspondence dir
 
 The download step fetches the official quarter-resolution input and left-reference archives from [Middlebury Stereo Evaluation v3](https://vision.middlebury.edu/stereo/submit3/) and checks SHA-256. Archives stay local under `data/`. Each scene uses im0.png, im1.png, calib.txt and disp0GT.pfm. Ground truth is used for tuning on Adirondack and Piano and for scoring on Motorcycle, Pipes, Playroom and Recycle. Both methods read the supplied scene disparity range. This local study is scored at quarter resolution with finite positive reference disparities.
 
-## Results and reproduction
+## Optimized experiment
+
+Run the following from the same environment after installing the requirements:
+
+~~~shell
+python improve.py
+python verify_improved.py
+~~~
+
+Two development scenes select the grayscale three-way matcher, a 3-pixel window, a replicated search border, and a 0.5-pixel reverse-consistency tolerance. Predicted correspondences outside the physical image are discarded. The full search and selection rules are in improve.py. The original four scenes are reported separately from six newly evaluated scenes (ArtL, Jadeplant, Playtable, Shelves, Teddy and Vintage). Lighting variants are excluded.
+
+| Evaluation group | Checked method | MAE (px) | Coverage | Good-2 | Time (ms) |
+|---|---|---:|---:|---:|---:|
+| Original four | Original | 1.27 | 72.35% | 66.65% | 116.5 |
+| Original four | Optimized | 0.91 | 81.05% | 76.49% | 104.7 |
+| Six new scenes | Original | 2.13 | 61.17% | 52.81% | 100.0 |
+| Six new scenes | Optimized | 1.42 | 73.01% | 65.95% | 100.7 |
+
+[Parameter sweep and timing](results/optimized/summary.json) · [Per-scene results](results/optimized/scores.csv) · [Matched-support comparison](results/optimized/common_pixels.csv). Timings use one OpenCV thread and five timed runs after warm-up. Optimized filtered disparities are saved for all ten scenes. Metric depths and colored PLY examples are exported for Motorcycle and Jadeplant. To inspect the new point cloud open results/optimized/Motorcycle.ply. Original outputs remain under results/.
+
+## Baseline experiment
 
 | Method | Retained MAE (px) | Bad-2 (%) | Coverage (%) | Good-2 over all reference (%) |
 |---|---:|---:|---:|---:|

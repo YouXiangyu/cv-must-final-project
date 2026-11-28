@@ -35,19 +35,19 @@ def slide(k,top,title,note):
 
 sl=slide(1,"COMPUTER VISION  /  FINAL PROJECT","Which stereo matches are worth keeping?",
 "0:00–0:35. We want to reconstruct indoor scenes from two cameras. A disagreement between views may reveal a wrong depth, but removing a point also leaves a hole. Our question is how much accuracy we gain for the coverage we lose.")
-pic(sl,'depth.png',.55,1.85,8.4,4.9)
-text(sl,9.05,2.24,3.55,1.25,"Two views, one depth map",25,teal,True)
+pic(sl,'optimized/cloud.png',.55,1.85,8.4,4.9)
+text(sl,9.05,2.24,3.55,1.25,"Two views, one point cloud",25,teal,True)
 text(sl,9.05,3.55,3.6,2.55,"Xiangyu You\nYanqing Zhao\nYutong Wu",22)
-sl=slide(2,"RESEARCH PLAN","Six scenes with calibrated cameras",
-"0:35–1:15. Our data come from the public Middlebury evaluation set. We used quarter resolution so all methods run on CPU. We tuned on Adirondack and Piano, then froze the parameters. Motorcycle, Pipes, Playroom and Recycle were reserved for evaluation. The reference disparity lets us check each valid prediction.")
+sl=slide(2,"RESEARCH PLAN","Two scenes for tuning, ten for evaluation",
+"0:35–1:15. Our data come from the public Middlebury evaluation set. We used quarter resolution so all methods run on CPU. We tuned on Adirondack and Piano, then froze the parameters. Motorcycle, Pipes, Playroom and Recycle were reserved for evaluation. Six additional scenes were reserved for confirmation. We assessed the frozen settings against their reference disparities.")
 pic(sl,'comparison.png',.55,1.89,8.25,4.9)
 text(sl,9,2.02,3.57,.65,"2 development scenes",21,teal,True)
 text(sl,9,2.75,3.5,.85,"Adirondack and Piano",19)
-text(sl,9,3.91,3.57,.65,"4 held-out scenes",21,teal,True)
-text(sl,9,4.67,3.6,1.68,"Motorcycle, Pipes, Playroom and Recycle",19)
+text(sl,9,3.91,3.57,.65,"4 original + 6 new",21,teal,True)
+text(sl,9,4.67,3.6,1.68,"Four original pairs and six fresh scenes with public reference disparity.",19)
 sl=slide(3,"METHOD","Check the match from both directions",
 "1:15–2:05. We compare local block matching with semi-global matching, which aggregates evidence along multiple paths. For each estimated left disparity we look up the corresponding pixel in the right view. We keep the estimate if the reverse prediction agrees within one pixel. Calibrated focal length, baseline and principal-point offset then convert disparity to depth.")
-for x,head,body in [(0.7,"1   Find disparity","Compare BM and SGBM on the rectified image pair. The tuning scenes selected windows of 15 and 3 pixels."),(4.85,"2   Check agreement","Look up the reverse disparity at the matched right pixel. Keep estimates that agree within 1 pixel."),(8.95,"3   Recover depth","Use the focal length, baseline and principal-point offset. Export a colored point for each valid depth.")]:
+for x,head,body in [(0.7,"1   Find disparity","Compare BM and SGBM on the rectified image pair. The tuning scenes selected windows of 15 and 3 pixels."),(4.85,"2   Check agreement","Look up the reverse disparity at the matched right pixel. Initial rule: 1 pixel. Optimized rule: 0.5 pixel."),(8.95,"3   Recover depth","Use the focal length, baseline and principal-point offset. Export a colored point for each valid depth.")]:
     text(sl,x,2.3,3.75,.8,head,22,teal,True)
     text(sl,x,3.35,3.6,2.8,body,20)
 sl=slide(4,"HELD-OUT RESULTS","Lower error comes with fewer points",
@@ -60,11 +60,14 @@ for row,values in enumerate([["Method","MAE (px)","Coverage","Good-2 / all refer
             para.font.name="Aptos";para.font.size=Pt(18);para.font.bold=(row==0)
             para.font.color.rgb=RGBColor.from_string('FFFFFF' if row==0 else navy)
 text(sl,.88,5.35,11.8,1.05,"On Motorcycle, 61% of rejected predictions were already within 2 pixels of the reference.",22)
-sl=slide(5,"3D RECONSTRUCTION","What survives the consistency check?",
-"3:00–3:55. This is a rotated view of the reconstructed Motorcycle scene. The exported cloud contains 281,668 colored points. Its retained mean depth error is about five centimetres, compared with almost twenty-two on Pipes. We provide a rotating view and PLY files so the audience can inspect the gaps. The reference is computed from benchmark disparity and calibration.")
-pic(sl,'cloud.png',.6,1.8,8.35,5.15)
-text(sl,9.02,2.12,3.7,1.15,"281,668 vertices",25,teal,True)
-text(sl,9.02,3.40,3.55,2.65,"Motorcycle depth error averaged 4.9 cm on retained points. Pipes reached 21.7 cm.",21)
+sl=slide(5,"OPTIMIZATION","More valid depths on six fresh scenes",
+"3:00–3:55. We switched to three-way matching and extended the image border to recover short disparities near the edge. We reject any correspondence outside the real right image. A half-pixel consistency check was chosen on the development scenes. On six fresh scenes coverage rose by nearly twelve percentage points and retained error fell from 2.13 to 1.42 pixels. Runtime stayed near 100 milliseconds. Shared-pixel error also fell in every scene.")
+pic(sl,'optimized/paired.png',.55,1.75,8.4,4.75)
+text(sl,.83,6.48,7.8,.4,"Example image: Motorcycle (original evaluation group)",14,grey)
+text(sl,9.0,2.15,3.8,.8,"61.17% → 73.01%",24,teal,True)
+text(sl,9.0,3.04,3.75,.88,"Coverage on six new scenes",19)
+text(sl,9.0,4.17,3.8,.8,"2.13 → 1.42 px",24,teal,True)
+text(sl,9.0,5.06,3.75,1.15,"Mean disparity error among retained points",19)
 sl=slide(6,"TEAM AND NEXT STEPS","Who owns each part of the project?",
 "3:55–4:40. Xiangyu You owns data preparation and quantitative evaluation. Yanqing Zhao owns visualization, the rotating demo and presentation. Yutong Wu leads the most technically demanding part: stereo matching, consistency checking and calibrated reconstruction. For the final review we will reproduce the metrics from a clean setup, check the example clouds, and document how results change with occlusion.")
 for y,name,role in [(2.02,"Xiangyu You","Data preparation, scene split, quantitative evaluation and results audit"),(3.15,"Yanqing Zhao","Depth and point-cloud visualization, rotating demo and presentation"),(4.29,"Yutong Wu","Technical lead for disparity matching, consistency checks and calibrated 3D geometry")]:
@@ -75,4 +78,5 @@ notes=['# 五分钟汇报讲稿','按一人汇报设计。建议由技术负责�
 for i,s in enumerate(r.slides,1):
     notes.extend(['',f'## Slide {i}','',s.notes_slide.notes_text_frame.text])
 (out/'讲稿.md').write_text('\n'.join(notes),encoding='utf-8')
+
 

@@ -132,7 +132,7 @@ def tune(dev):
     return selected, records
 
 
-def make_cloud(name, rgb, d, c):
+def make_cloud(name, rgb, d, c, output=OUT):
     K = np.array([row.split() for row in c["cam0"].strip("[]").split(";")], float)
     y, x = np.indices(d.shape)
     z = K[0,0] * float(c["baseline"]) / (d + float(c["doffs"])) / 1000
@@ -143,9 +143,9 @@ def make_cloud(name, rgb, d, c):
     vertices["xyz"], vertices["rgb"] = points, colors
     header = f"ply\nformat binary_little_endian 1.0\ncomment camera coordinates in metres\nelement vertex {len(points)}\n"
     header += "property float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n"
-    with (OUT / f"{name}.ply").open("wb") as file:
+    with (output / f"{name}.ply").open("wb") as file:
         file.write(header.encode()); file.write(vertices.tobytes())
-    np.save(OUT / f"{name}_depth_m.npy", z)
+    np.save(output / f"{name}_depth_m.npy", z)
     if name == "Motorcycle":
         sample = points[::10]
         fig = plt.figure(figsize=(7,4.2),layout="constrained")
@@ -154,13 +154,13 @@ def make_cloud(name, rgb, d, c):
         ax.set(xlabel="X (m)",ylabel="Z / depth (m)",zlabel="Up (m)")
         ax.set_box_aspect(np.maximum(np.ptp(sample,axis=0)[[0,2,1]],.01))
         ax.view_init(13,-67)
-        fig.savefig(OUT/"cloud.png",dpi=175)
+        fig.savefig(output/"cloud.png",dpi=175)
         frames=[]
         for az in list(range(-83,-42,4))+list(range(-43,-82,-4)):
             ax.view_init(13,az)
             fig.canvas.draw()
             frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[:,:,:3].copy()))
-        frames[0].save(OUT/"cloud_rotation.gif",save_all=True,append_images=frames[1:],duration=140,loop=0)
+        frames[0].save(output/"cloud_rotation.gif",save_all=True,append_images=frames[1:],duration=140,loop=0)
         plt.close(fig)
     return len(points)
 
