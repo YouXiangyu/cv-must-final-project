@@ -1,16 +1,17 @@
 \documentclass[lettersize,journal]{IEEEtran}
 \usepackage{fontspec,xeCJK}
 \setCJKmainfont{SimSun}
-\usepackage{amsmath,graphicx,booktabs,url}
+\usepackage{amsmath,graphicx,booktabs,xurl}
+\usepackage[hidelinks]{hyperref}
 \graphicspath{{../results/}}
 \title{Which Stereo Matches Are Worth Keeping?\\Depth Reconstruction on Middlebury Image Pairs}
-\author{游翔宇 (Xiangyu You, 1230006152), 赵彦青 (Yanqing Zhao, ID pending),\\ and 吴宇桐 (Yutong Wu, ID pending)}
+\author{游翔宇 (Xiangyu You, 1230006152), 赵彦青 (Yanqing Zhao, 1230004811),\\ and 吴宇桐 (Yutong Wu, 1220017548)}
 \markboth{Computer Vision Final Project, November 2026}{Macau University of Science and Technology}
 \begin{document}
 \maketitle
 \begin{abstract}
 A consistency check can remove incorrect depths but leave holes at object boundaries. We first measured this trade-off for block matching and semi-global matching on Middlebury quarter-resolution stereo pairs. We then combined three-way cost aggregation, border extension and an explicit check against the physical right-image bounds. Two development scenes were used for model selection. On the original four evaluation scenes the optimized checked matcher lowered retained disparity MAE from 1.27 to 0.91 pixels and increased coverage from 72.35\% to 81.05\%. On six additional scenes it lowered MAE from 2.13 to 1.42 pixels while increasing coverage from 61.17\% to 73.01\%. We export calibrated depth and colored point clouds to show the effect on 3D surfaces.\\
-Team GitHub URL: pending team repository selection (draft).
+Team GitHub repository\\{\footnotesize\url{https://github.com/YouXiangyu/cv-must-final-project}}
 \end{abstract}
 \begin{IEEEkeywords}Stereo matching, disparity, depth reconstruction, consistency checking.\end{IEEEkeywords}
 \section{Introduction}

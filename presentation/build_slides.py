@@ -37,7 +37,7 @@ sl=slide(1,"COMPUTER VISION  /  FINAL PROJECT","Which stereo matches are worth k
 "0:00–0:35. We want to reconstruct indoor scenes from two cameras. A disagreement between views may reveal a wrong depth, but removing a point also leaves a hole. Our question is how much accuracy we gain for the coverage we lose.")
 pic(sl,'optimized/cloud.png',.55,1.85,8.4,4.9)
 text(sl,9.05,2.24,3.55,1.25,"Two views, one point cloud",25,teal,True)
-text(sl,9.05,3.55,3.6,2.55,"Xiangyu You\nYanqing Zhao\nYutong Wu",22)
+text(sl,9.05,3.55,3.95,2.55,"Xiangyu You (1230006152)\nYanqing Zhao (1230004811)\nYutong Wu (1220017548)",18)
 sl=slide(2,"RESEARCH PLAN","Two scenes for tuning, ten for evaluation",
 "0:35–1:15. Our data come from the public Middlebury evaluation set. We used quarter resolution so all methods run on CPU. We tuned on Adirondack and Piano, then froze the parameters. Motorcycle, Pipes, Playroom and Recycle were reserved for evaluation. Six additional scenes were reserved for confirmation. We assessed the frozen settings against their reference disparities.")
 pic(sl,'comparison.png',.55,1.89,8.25,4.9)
@@ -70,8 +70,10 @@ text(sl,9.0,4.17,3.8,.8,"2.13 → 1.42 px",24,teal,True)
 text(sl,9.0,5.06,3.75,1.15,"Mean disparity error among retained points",19)
 sl=slide(6,"TEAM AND NEXT STEPS","Who owns each part of the project?",
 "3:55–4:40. Xiangyu You owns data preparation and quantitative evaluation. Yanqing Zhao owns visualization, the rotating demo and presentation. Yutong Wu leads the most technically demanding part: stereo matching, consistency checking and calibrated reconstruction. For the final review we will reproduce the metrics from a clean setup, check the example clouds, and document how results change with occlusion.")
-for y,name,role in [(2.02,"Xiangyu You","Data preparation, scene split, quantitative evaluation and results audit"),(3.15,"Yanqing Zhao","Depth and point-cloud visualization, rotating demo and presentation"),(4.29,"Yutong Wu","Technical lead for disparity matching, consistency checks and calibrated 3D geometry")]:
-    text(sl,.8,y,3.0,.7,name,23,teal,True);text(sl,4.0,y,8.4,.96,role,20)
+for y,name,student_id,role in [(2.02,"Xiangyu You","1230006152","Data preparation, scene split, quantitative evaluation and results audit"),(3.15,"Yanqing Zhao","1230004811","Depth and point-cloud visualization, rotating demo and presentation"),(4.29,"Yutong Wu","1220017548","Technical lead for disparity matching, consistency checks and calibrated 3D geometry")]:
+    text(sl,.8,y,3.0,.5,name,23,teal,True)
+    text(sl,.8,y+.51,3.0,.38,student_id,15,grey)
+    text(sl,4.0,y,8.4,.96,role,20)
 text(sl,.83,6.05,11.8,.75,"Next review: reproduce the four held-out scenes and inspect the points removed near boundaries.",18,grey)
 r.save(out/'Stereo_Reconstruction.pptx')
 notes=['# 五分钟汇报讲稿','按一人汇报设计。建议由技术负责人吴宇桐主讲，小组可自行调整。目标时长 4 分 40 秒。']

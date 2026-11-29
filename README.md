@@ -63,7 +63,7 @@ Equal-weight means of the four held-out scenes. Bad-2 counts errors greater than
 - `results/*.ply` are RGB point clouds in the left-camera frame. Open them in MeshLab or CloudCompare. X points right, Y down, Z forward. The plot uses Z forward and negative Y up for viewing.
 - `diagnostics.py` checks a known 12-pixel translation, the PFM orientation and disparity sign through a photometric warp, depth scale and the PLY vertex count. It measures error among the rejected matches.
 - [Presentation](presentation/Stereo_Reconstruction.pptx) and [speaker notes](presentation/讲稿.md). Run `presentation/build_slides.py` with python-pptx 1.0.2 to regenerate.
-- The [English report source](report/main.tex) follows the supplied IEEEtran journal template. From `report/`, compile twice using XeLaTeX, with IEEEtran, xeCJK and SimSun installed. The team GitHub URL and two additional student IDs are pending for the final PDF.
+- The [English report source](report/main.tex) follows the supplied IEEEtran journal template. From `report/`, compile twice using XeLaTeX, with IEEEtran, xeCJK and SimSun installed. [English report PDF](双目重建_游翔宇1230006152_赵彦青1230004811_吴宇桐1220017548.pdf).
 
 ## Assigned responsibilities
 
