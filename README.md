@@ -17,7 +17,7 @@ python -m venv .venv
 .\.venv\Scripts\python diagnostics.py
 ```
 
-On Linux or macOS use `.venv/bin/python` instead. Running the two Python scripts regenerates the results. Internet access is needed for the initial data download. Runtime measurements vary by computer.
+On Linux or macOS use `.venv/bin/python` instead. These commands regenerate the baseline results. The optimized experiment below generates the remaining results. Internet access is needed for the initial data download. Runtime measurements vary by computer.
 
 ## Pretrained models
 
@@ -25,7 +25,7 @@ BM and SGBM are classical geometric algorithms. They estimate correspondence dir
 
 ## Preparation for testing
 
-The download step fetches the official quarter-resolution input and left-reference archives from [Middlebury Stereo Evaluation v3](https://vision.middlebury.edu/stereo/submit3/) and checks SHA-256. Archives stay local under `data/`. Each scene uses im0.png, im1.png, calib.txt and disp0GT.pfm. Ground truth is used for tuning on Adirondack and Piano and for scoring on Motorcycle, Pipes, Playroom and Recycle. Both methods read the supplied scene disparity range. This local study is scored at quarter resolution with finite positive reference disparities.
+The download step fetches the official quarter-resolution input and left-reference archives from [Middlebury Stereo Evaluation v3](https://vision.middlebury.edu/stereo/submit3/) and checks SHA-256. Archives stay local under `data/`. Each scene uses im0.png, im1.png, calib.txt and disp0GT.pfm. We selected parameters on Adirondack and Piano, diagnosed baseline errors on Motorcycle, Pipes, Playroom and Recycle, and scored the frozen revision on six additional scenes. Both methods read the supplied scene disparity range. This local study is scored at quarter resolution with finite positive reference disparities.
 
 ## Optimized experiment
 
@@ -62,16 +62,16 @@ Equal-weight means of the four held-out scenes. Bad-2 counts errors greater than
 - `results/*_disparity.npy` and `*_depth_m.npy` store filtered results in pixels and metres, respectively. NaN marks missing measurements.
 - `results/*.ply` are RGB point clouds in the left-camera frame. Open them in MeshLab or CloudCompare. X points right, Y down, Z forward. The plot uses Z forward and negative Y up for viewing.
 - `diagnostics.py` checks a known 12-pixel translation, the PFM orientation and disparity sign through a photometric warp, depth scale and the PLY vertex count. It measures error among the rejected matches.
-- [Presentation](presentation/Stereo_Reconstruction.pptx) and [speaker notes](presentation/讲稿.md). Run `presentation/build_slides.py` with python-pptx 1.0.2 to regenerate.
-- The [English report source](report/main.tex) follows the supplied IEEEtran journal template. From `report/`, compile twice using XeLaTeX, with IEEEtran, xeCJK and SimSun installed. [English report PDF](双目重建_游翔宇1230006152_赵彦青1230004811_吴宇桐1220017548.pdf).
+- [Presentation](presentation/Stereo_Reconstruction.pptx) and [speaker notes](presentation/讲稿.md). The six-slide deck uses the spoken paragraphs from the script as speaker notes. Run `python presentation/build_slides.py` with python-pptx 1.0.2 to regenerate it. [Slide PDF](presentation/Stereo_Reconstruction.pdf).
+- The [English report source](report/main.tex) follows the supplied IEEEtran journal template. From `report/`, compile twice using XeLaTeX, with IEEEtran, fontspec and Times New Roman installed. [English report PDF](双目重建_游翔宇1230006152_赵彦青1230004811_吴宇桐1220017548.pdf).
 
-## Assigned responsibilities
+## Member contributions
 
-| Member | Ownership |
+| Member | Contribution |
 |---|---|
 | 游翔宇 · Xiangyu You | Data, evaluation protocol, numerical results and reproducibility audit |
 | 赵彦青 · Yanqing Zhao | Depth and cloud visualizations, rotation demo and oral presentation materials |
-| 吴宇桐 · Yutong Wu | Technical lead: matching, left-right consistency, calibrated reconstruction and geometric validation |
+| 吴宇桐 · Yutong Wu | Stereo matching, left-right consistency, calibrated reconstruction and geometric validation |
 
 ## Credits
 

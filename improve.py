@@ -6,7 +6,7 @@ import math
 import time
 import numpy as np
 import cv2
-from stereo import DEV, EVAL, OUT, prepare, scene, predict, metrics, make_cloud, plt
+from stereo import DEV, EVAL, OUT, prepare, scene, predict, metrics, make_cloud, plt, slide_disparities
 
 NEW = ("ArtL", "Jadeplant", "Playtable", "Shelves", "Teddy", "Vintage")
 FIELDS = ("mae", "bad2", "coverage", "good2", "ms", "depth_mae_cm")
@@ -40,6 +40,20 @@ def checked(images, calib, settings, tolerance):
     reverse = dr[y,xr.clip(0,d.shape[1]-1)]
     d[~(ok & (np.abs(d-reverse)<=tolerance))] = np.nan
     return d
+
+
+def plot_pair(base, d, gt, c, output):
+    slide_disparities(output / "Motorcycle_before_after.png", [("Original LR", base),
+                      ("Optimized LR", d)], int(c["ndisp"]))
+    fig,axes=plt.subplots(2,2,figsize=(8,4.8),layout="constrained")
+    valid=np.isfinite(gt)&(gt>0)
+    for ax,arr,label in zip(axes.flat,[base,d,np.where(valid,abs(base-gt),np.nan),np.where(valid,abs(d-gt),np.nan)],
+                           ["Original: LR-checked","Optimized: three-way + LR","Original absolute error (px)","Optimized absolute error (px)"]):
+        err="error" in label
+        v=ax.imshow(arr,cmap=plt.get_cmap("magma" if err else "viridis").with_extremes(bad="#ccc"),vmin=0,vmax=5 if err else int(c["ndisp"]))
+        ax.set_title(label,fontsize=10);ax.axis("off")
+        fig.colorbar(v,ax=ax,shrink=.75)
+    fig.savefig(output/"paired.png",dpi=190);plt.close(fig)
 
 
 def run():
@@ -94,15 +108,7 @@ def run():
             if name=="Motorcycle":
                 if method=="SGBM+LR": base=d.copy()
                 if method=="Selected+LR":
-                    fig,axes=plt.subplots(2,2,figsize=(8,4.8),layout="constrained")
-                    valid=np.isfinite(gt)&(gt>0)
-                    for ax,arr,label in zip(axes.flat,[base,d,np.where(valid,abs(base-gt),np.nan),np.where(valid,abs(d-gt),np.nan)],
-                                           ["Original: LR-checked","Optimized: three-way + LR","Original absolute error (px)","Selected absolute error (px)"]):
-                        err="error" in label
-                        v=ax.imshow(arr,cmap=plt.get_cmap("magma" if err else "viridis").with_extremes(bad="#ccc"),vmin=0,vmax=5 if err else int(c["ndisp"]))
-                        ax.set_title(label,fontsize=10);ax.axis("off")
-                        fig.colorbar(v,ax=ax,shrink=.75)
-                    fig.savefig(output/"paired.png",dpi=190);plt.close(fig)
+                    plot_pair(base, d, gt, c, output)
     means={group:{m:{k:float(np.mean([r[k] for r in rows if r["method"]==m and r["group"]==group])) for k in FIELDS}
                   for m in ("SGBM","SGBM+LR","Selected","Selected+LR")} for group in ("original","fresh")}
     (output/"summary.json").write_text(json.dumps(dict(settings=tuned,sweep=sweep,lr_sweep=checked_sweep,tolerance=tol,baseline_dev_coverage=target,means=means),indent=2))

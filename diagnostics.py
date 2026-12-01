@@ -3,6 +3,21 @@ import csv
 from stereo import DEV, EVAL, OUT, METHODS, cv2, json, make_cloud, metrics, np, plt, predict, scene
 
 
+def plot_depth(rgb, z):
+    fig, ax = plt.subplots(1, 2, figsize=(5.1, 2.35), layout="constrained")
+    ax[0].imshow(rgb)
+    view = ax[1].imshow(z, cmap=plt.get_cmap("plasma").with_extremes(bad="#ddd"),
+                        vmin=0, vmax=np.nanpercentile(z, 99))
+    for panel, title in zip(ax, ("Left view", "Depth")):
+        panel.set_title(title, fontsize=13)
+        panel.axis("off")
+    bar = fig.colorbar(view, ax=ax, location="bottom", shrink=.66, aspect=30, pad=.02)
+    bar.set_label("Depth (m)", fontsize=12)
+    bar.ax.tick_params(labelsize=11)
+    fig.savefig(OUT / "depth.png", dpi=240)
+    plt.close(fig)
+
+
 def main():
     run = json.loads((OUT/"experiment.json").read_text())
     cfg = run["settings"]
@@ -40,14 +55,7 @@ def main():
         rows.append(dict(scene=name,removed_bad2=100*float((abs(raw[removed]-gt[removed])>2).mean()),
                          retained_depth_mae_m=float(abs(z[kept]-gt_z).mean()),vertices=int(np.isfinite(z).sum())))
         if name=="Motorcycle":
-            fig,axes=plt.subplots(1,2,figsize=(9,3.7),layout="constrained")
-            axes[0].imshow(imgs[0]); axes[0].set_title("Left camera")
-            v=axes[1].imshow(z,cmap=plt.get_cmap("plasma").with_extremes(bad="#ddd"),
-                             vmin=0,vmax=np.nanpercentile(z,99))
-            axes[1].set_title("Reconstructed depth")
-            for ax in axes: ax.axis("off")
-            fig.colorbar(v,ax=axes[1],label="Metres")
-            fig.savefig(OUT/"depth.png",dpi=175);plt.close(fig)
+            plot_depth(imgs[0], z)
     with (OUT/"depth_audit.csv").open("w",newline="") as file:
         writer=csv.DictWriter(file,fieldnames=list(rows[0]));writer.writeheader();writer.writerows(rows)
     print(rows)

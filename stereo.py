@@ -147,22 +147,69 @@ def make_cloud(name, rgb, d, c, output=OUT):
         file.write(header.encode()); file.write(vertices.tobytes())
     np.save(output / f"{name}_depth_m.npy", z)
     if name == "Motorcycle":
-        sample = points[::10]
-        fig = plt.figure(figsize=(7,4.2),layout="constrained")
-        ax = fig.add_subplot(projection="3d")
-        ax.scatter(sample[:,0],sample[:,2],-sample[:,1],s=.7,c=colors[::10]/255.,depthshade=False)
-        ax.set(xlabel="X (m)",ylabel="Z / depth (m)",zlabel="Up (m)")
-        ax.set_box_aspect(np.maximum(np.ptp(sample,axis=0)[[0,2,1]],.01))
-        ax.view_init(13,-67)
-        fig.savefig(output/"cloud.png",dpi=175)
-        frames=[]
-        for az in list(range(-83,-42,4))+list(range(-43,-82,-4)):
-            ax.view_init(13,az)
-            fig.canvas.draw()
-            frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[:,:,:3].copy()))
-        frames[0].save(output/"cloud_rotation.gif",save_all=True,append_images=frames[1:],duration=140,loop=0)
-        plt.close(fig)
+        plot_cloud(points, colors, output)
     return len(points)
+
+
+def plot_cloud(points, colors, output):
+    sample = points[::10]
+    fig = plt.figure(figsize=(6.2, 4.0))
+    ax = fig.add_subplot(projection="3d")
+    ax.scatter(sample[:,0],sample[:,2],-sample[:,1],s=.7,c=colors[::10]/255.,depthshade=False)
+    ax.set(xlabel="X (m)", ylabel="Z (m)", zlabel="", proj_type="ortho")
+    ax.grid(False)
+    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+        axis.set_major_locator(plt.MaxNLocator(nbins=3, integer=True))
+        axis.set_pane_color((1, 1, 1, 0))
+    ax.tick_params(labelsize=9, pad=0)
+    ax.text2D(.94, .79, "Up (m)", transform=ax.transAxes, ha="center", fontsize=10)
+    ax.set_position([0.10, 0.10, 0.8, 0.86])
+    ax.set_box_aspect(np.maximum(np.ptp(sample,axis=0)[[0,2,1]],.01))
+    ax.view_init(20, -62)
+    fig.savefig(output/"cloud.png",dpi=220, bbox_inches="tight", pad_inches=.15)
+    frames=[]
+    for az in list(range(-83,-42,4))+list(range(-43,-82,-4)):
+        ax.view_init(13,az)
+        fig.canvas.draw()
+        frames.append(Image.fromarray(np.asarray(fig.canvas.buffer_rgba())[:,:,:3].copy()))
+    frames[0].save(output/"cloud_rotation.gif",save_all=True,append_images=frames[1:],duration=140,loop=0)
+    plt.close(fig)
+
+
+def slide_disparities(path, maps, max_disp, highlight_border=False):
+    """Render the same scene at one disparity scale for side-by-side inspection."""
+    from matplotlib.patches import Rectangle
+    fig, axes = plt.subplots(1, len(maps), figsize=(3.6 * len(maps), 3.0), layout="constrained")
+    cmap = plt.get_cmap("viridis").with_extremes(bad="#d5d5d5")
+    for ax, (title, disparity_map) in zip(axes, maps):
+        ax.imshow(disparity_map, cmap=cmap, vmin=0, vmax=max_disp, interpolation="nearest")
+        ax.set_title(title, fontsize=15)
+        ax.axis("off")
+    if highlight_border:
+        checked = maps[-1][1]
+        first_valid = np.flatnonzero(np.isfinite(checked).any(axis=0))[0]
+        axes[-1].add_patch(Rectangle((2, 2), first_valid - 3, checked.shape[0] - 5,
+                                     fill=False, edgecolor="#c82031", linewidth=2))
+    fig.savefig(path, dpi=180, bbox_inches="tight", pad_inches=.04)
+    plt.close(fig)
+
+
+def plot_error(name, image, raw, filtered, gt):
+    fig, axes = plt.subplots(1, 3, figsize=(8.4, 3.05))
+    fig.subplots_adjust(left=.01, right=.99, top=.89, bottom=.24, wspace=.04)
+    axes[0].imshow(image)
+    axes[0].set_title(name)
+    for ax, values, label in zip(axes[1:], (raw, filtered), ("SGBM", "SGBM + LR")):
+        error = np.where(np.isfinite(gt) & (gt > 0), np.abs(values - gt), np.nan)
+        view = ax.imshow(error, cmap=plt.get_cmap("magma").with_extremes(bad="#ccc"), vmin=0, vmax=5)
+        ax.set_title(label)
+    for ax in axes:
+        ax.axis("off")
+    bar = fig.colorbar(view, cax=fig.add_axes([.36, .13, .55, .045]), orientation="horizontal")
+    bar.set_label("Absolute error (px)", fontsize=16, labelpad=1)
+    bar.ax.tick_params(labelsize=14)
+    fig.savefig(OUT / f"{name}_error.png", dpi=180, bbox_inches="tight", pad_inches=.07)
+    plt.close(fig)
 
 
 def run():
@@ -190,6 +237,8 @@ def run():
         np.save(OUT/f"{name}_disparity.npy",filtered)
         if name=="Motorcycle":
             reference=np.where(np.isfinite(gt) & (gt>0), gt, np.nan)
+            slide_disparities(OUT / "Motorcycle_baseline.png", [("Ground truth", reference),
+                              ("SGBM", raw), ("SGBM + LR", filtered)], int(c["ndisp"]), True)
             fig,axes=plt.subplots(2,3,figsize=(10,4.9),layout="constrained")
             axes[0,0].imshow(imgs[0]); axes[0,0].set_title("Left view")
             axes[0,1].imshow(imgs[1]); axes[0,1].set_title("Right view")
@@ -200,15 +249,7 @@ def run():
             for ax in axes.flat: ax.axis("off")
             fig.colorbar(view,ax=axes[:,2],shrink=.7,label="Disparity (px)")
             fig.savefig(OUT/"comparison.png",dpi=180);plt.close(fig)
-        fig,axes=plt.subplots(1,3,figsize=(9.2,2.6),layout="constrained")
-        axes[0].imshow(imgs[0]);axes[0].set_title(name)
-        for ax,values,label in zip(axes[1:],[raw,filtered],["SGBM","After consistency check"]):
-            error=np.where(np.isfinite(gt)&(gt>0),np.abs(values-gt),np.nan)
-            v=ax.imshow(error,cmap=plt.get_cmap("magma").with_extremes(bad="#cfcfcf"),vmin=0,vmax=5)
-            ax.set_title(label)
-        for ax in axes:ax.axis("off")
-        fig.colorbar(v,ax=axes[-1],label="Error (px), capped at 5")
-        fig.savefig(OUT/f"{name}_error.png",dpi=160);plt.close(fig)
+        plot_error(name, imgs[0], raw, filtered, gt)
     with (OUT/"scores.csv").open("w",newline="") as stream:
         w=csv.DictWriter(stream,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
     means={m:{k:float(np.mean([r[k] for r in rows if r["method"]==m])) for k in ("mae","bad2","coverage","good2","ms")} for m in METHODS}

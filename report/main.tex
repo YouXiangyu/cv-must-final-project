@@ -1,127 +1,138 @@
 \documentclass[lettersize,journal]{IEEEtran}
-\usepackage{fontspec,xeCJK}
-\setCJKmainfont{SimSun}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
 \usepackage{amsmath,graphicx,booktabs,xurl}
 \usepackage[hidelinks]{hyperref}
 \graphicspath{{../results/}}
 \title{Which Stereo Matches Are Worth Keeping?\\Depth Reconstruction on Middlebury Image Pairs}
-\author{游翔宇 (Xiangyu You, 1230006152), 赵彦青 (Yanqing Zhao, 1230004811),\\ and 吴宇桐 (Yutong Wu, 1220017548)}
-\markboth{Computer Vision Final Project, November 2026}{Macau University of Science and Technology}
+\author{Xiangyu You (1230006152), Yanqing Zhao (1230004811),\\ and Yutong Wu (1220017548)}
+\markboth{Computer Vision Final Project, December 2026}{Macau University of Science and Technology}
 \begin{document}
 \maketitle
 \begin{abstract}
-A consistency check can remove incorrect depths but leave holes at object boundaries. We first measured this trade-off for block matching and semi-global matching on Middlebury quarter-resolution stereo pairs. We then combined three-way cost aggregation, border extension and an explicit check against the physical right-image bounds. Two development scenes were used for model selection. On the original four evaluation scenes the optimized checked matcher lowered retained disparity MAE from 1.27 to 0.91 pixels and increased coverage from 72.35\% to 81.05\%. On six additional scenes it lowered MAE from 2.13 to 1.42 pixels while increasing coverage from 61.17\% to 73.01\%. We export calibrated depth and colored point clouds to show the effect on 3D surfaces.\\
-Team GitHub repository\\{\footnotesize\url{https://github.com/YouXiangyu/cv-must-final-project}}
+Checking a stereo match from the opposite camera can remove an incorrect depth, but every rejected match also leaves a hole in the reconstructed surface. We measured this trade-off on Middlebury stereo pairs. On four initial evaluation scenes, a left--right check nearly halved mean disparity error among retained pixels while reducing coverage by 14.82 percentage points. We investigated the rejected matches and revised the search near image boundaries, the SGBM aggregation mode and the consistency threshold. On six separate confirmation scenes, the revised checked matcher increased coverage from 61.17\% to 73.01\% and reduced mean disparity error from 2.13 to 1.42 pixels at about 100 ms per pair. The mean error also fell on the pixels both matchers retained. Code and results are available at\\
+\url{https://github.com/YouXiangyu/cv-must-final-project}.
 \end{abstract}
 \begin{IEEEkeywords}Stereo matching, disparity, depth reconstruction, consistency checking.\end{IEEEkeywords}
-\section{Introduction}
-Two cameras see the same object at different image positions. With rectified images and known calibration, its horizontal displacement determines its depth. Matching becomes difficult at boundaries where one camera sees a surface hidden in the other, and in regions with little texture. Our question is how much of a reconstruction should be discarded when the two viewing directions disagree.
 
-We compare local block matching (BM), semi-global block matching (SGBM), and SGBM with an explicit left--right check (LR). Our contribution is an analysis of the rejected matches. We count how many were already accurate and measure the depth error on the retained surfaces.
-\begin{figure*}[!t]\centering
-\includegraphics[width=.82\textwidth]{comparison.png}
-\caption{Motorcycle. All disparity maps share a color scale. Gray indicates unavailable disparity. The reverse-view check opens gaps near some silhouettes and image boundaries.}\label{fig:maps}
-\end{figure*}
+\section{Introduction}
+When two rectified cameras see the same point, its horizontal displacement tells us how far away it is. The difficult part is deciding which two pixels represent that point. For example, at the outline of a motorcycle, a pixel on the background may be visible in only one view. Accepting a wrong match places a point at the wrong depth. Rejecting a good one makes a hole in the surface.
+
+We studied both outcomes in two stages. First, we compared block matching (BM), semi-global block matching (SGBM) and SGBM with a left--right consistency check (LR). We counted how many rejected matches had already been accurate. We then examined the missing band near the image border and tested a matcher that extends the search support while checking where each match actually lands. We selected parameters on two development scenes. Six further scenes let us test whether the gains observed on the four scenes used for diagnosis carried over to unfamiliar pairs.
+
 \section{Related Work}
-Scharstein and Szeliski organize stereo methods by matching cost, aggregation, optimization and refinement \cite{taxonomy}. BM uses local evidence, making its window size important where a window crosses a depth boundary. Hirschm\"uller's semi-global matching aggregates costs along several paths with penalties for disparity changes \cite{sgm}. We use OpenCV's single-pass SGBM implementation \cite{opencv}. Both base matchers come from OpenCV. Our code handles the reverse-view comparison, parameter selection, error analysis and conversion to 3D. Middlebury supplies stereo pairs with subpixel reference disparities \cite{middlebury}.
+Scharstein and Szeliski describe dense stereo in terms of matching cost, aggregation, optimization and refinement \cite{taxonomy}. BM scores local windows, which can span two depths at an object boundary. Hirschm\"uller's semi-global matching combines costs along several paths and penalizes disparity changes \cite{sgm}. We used OpenCV's BM and SGBM implementations \cite{opencv}. The Middlebury images and subpixel reference disparities \cite{middlebury,eval3} let us inspect individual matches as well as score the reconstructed surfaces.
+
 \section{Technical Solution}
-\subsection{Matching the rectified views}
-We use grayscale images for matching and keep left-view RGB for coloring the points. The disparity search starts at zero and its width is the supplied scene range rounded up to a multiple of 16. We divide the fixed-point output by 16 to obtain disparities in pixel units and discard nonpositive estimates. For grayscale SGBM with window width $b$, the penalties are $P_1=8b^2$ and $P_2=32b^2$. The uniqueness ratio is 5. SGBM speckle filtering is disabled and the built-in consistency threshold is set to 255 pixels so that the explicit check can be evaluated separately.
-\subsection{Checking a match in reverse}
-We swap and horizontally mirror the views, run SGBM again, and unmirror the result. Both disparities are then positive for the same surface. For a left prediction $d_L(x,y)$ we compute
+\subsection{Disparity and the reverse check}
+We match rectified grayscale images and retain the left RGB image for the point colors. The disparity search starts at zero. We round the supplied scene range up to a multiple of 16, divide OpenCV's fixed-point predictions by 16 and discard nonpositive disparities. For a grayscale SGBM block of width $b$, the smoothness penalties are $P_1=8b^2$ and $P_2=32b^2$. We set the uniqueness ratio to 5. Baseline SGBM uses the standard mode, disables speckle filtering and sets its internal consistency threshold to 255 pixels.
+
+To check a left disparity $d_L$, we swap and horizontally mirror the views, run the matcher again, then unmirror the second map. Both maps now express disparity as a positive distance. The corresponding right coordinate and disagreement are
 \begin{align}
-x_R&=\operatorname{round}(x-d_L(x,y)),\\
-e_{\rm LR}&=|d_L(x,y)-d_R(x_R,y)|.
+x_R &= \operatorname{round}\!\left(x-d_L(x,y)\right),\\
+e_{\mathrm{LR}} &= \left|d_L(x,y)-d_R(x_R,y)\right|.
 \end{align}
-We keep $d_L$ when $x_R$ is in bounds, both estimates are valid, and $e_{\rm LR}\leq\tau$. Surviving disparities keep their original values. Rejected positions remain holes.
-\subsection{Depth and colored points}
-Let $B$ be the baseline in millimetres, $f_x,f_y$ the left focal lengths in pixels, and $(c_x,c_y)$ the left principal point. We use the supplied offset $\Delta c=c_{x,R}-c_{x,L}$ and calibration at the working resolution. The left-camera coordinates in metres are
+We keep the original left estimate if $x_R$ is in bounds, both estimates are valid and $e_{\mathrm{LR}}\leq\tau$. Rejected locations remain empty.
+
+\subsection{Search support at the border}
+Near the left edge, a small disparity can have a visible partner even when the full search window extends outside the image. We replicate the leftmost column of each view across the search width before matching, then crop the output. We reject any match with $x-d_L<0$ in the original coordinates. We apply the same rule in the mirrored reverse pass. This lets the matcher evaluate short displacements near the border while requiring their centers to lie in the real image.
+
+The optimized variant uses OpenCV's three-way SGBM mode, an internal discrepancy threshold of one pixel, prefilter cap 31 and speckle filtering with a 50-pixel window and disparity range of one. We evaluated both a single pass and a version with the explicit reverse check.
+
+\subsection{Calibrated reconstruction}
+Let $B$ be the baseline in metres, $f_x$ and $f_y$ the left focal lengths in pixels, and $(c_x,c_y)$ the left principal point. With $\Delta c=c_{x,R}-c_{x,L}$ from calibration at the working resolution, each surviving disparity $d$ gives
 \begin{align}
-Z &= f_x(B/1000)/(d+\Delta c),\\
-X &= (x-c_x)Z/f_x,\qquad Y=(y-c_y)Z/f_y .
+Z &= \frac{f_x B}{d+\Delta c},\\
+X &= (x-c_x)Z/f_x,\qquad Y=(y-c_y)Z/f_y.
 \end{align}
-Camera $X$ increases rightward, $Y$ downward and $Z$ forward. Finite points of positive depth are exported with left-image colors in binary PLY format.
+We convert the supplied baseline from millimetres to metres. In the exported RGB point cloud, $X$ points right, $Y$ down and $Z$ forward.
 
 \section{Experiments}
-\subsection{Scene split and parameter selection}
-We used six distinct scenes from the Middlebury v3 public training set at quarter resolution \cite{eval3}. Two scenes, Adirondack and Piano, were used for tuning. Motorcycle, Pipes, Playroom and Recycle were held out for evaluation. These are local quarter-resolution results. The official evaluation scores at full resolution.
-
-We tested BM windows of 5, 9 and 15, and SGBM windows of 3, 5 and 7. We maximized the fraction of all valid reference pixels predicted within two pixels, weighting the tuning scenes equally. BM selected 15 and SGBM selected 3. We then tested $\tau\in\{0.5,1,2\}$ pixels and minimized mean absolute error subject to keeping at least 85\% of raw SGBM coverage on average on the two tuning scenes. The thresholds retained 84.35\%, 86.50\% and 87.48\%, respectively. Among eligible settings, $\tau=1$ gave lower mean error (1.20 versus 1.24 pixels). We froze these settings for evaluation.
-\subsection{Measures and results}
-The reference domain consists of all finite positive left-view reference disparities. Coverage is the fraction of this domain with a prediction. Mean absolute error (MAE) and Bad-2 (absolute error greater than two pixels) are computed on valid predictions within that domain. Good-2 counts predictions within two pixels over the \emph{whole} reference domain. Dropping an accurate match thus hurts Good-2. Table~\ref{tab:overall} gives equal-weight means over four scenes. Matching time uses one OpenCV CPU thread, one warm-up and the median of five runs per scene, including reverse processing for LR and excluding file access and rendering.
-\begin{table}[ht]\centering
-\caption{Held-out performance. Error is in pixels, rates in percent and runtime in milliseconds per pair.}\label{tab:overall}
-\setlength{\tabcolsep}{3.2pt}
+\begin{table}[!t]\centering
+\caption{Four initial scenes. Rates are percentages.}\label{tab:overall}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{lrrrrr}\toprule
-Method & MAE & Bad-2 & Coverage & Good-2 & Time\\\midrule
+Method & MAE (px) & Bad-2 & Coverage & Good-2 & ms\\\midrule
 BM & 2.67 & 14.73 & 75.62 & 64.56 & 15.8\\
-SGBM & 2.47 & 13.91 & 87.17 & 75.08 & 54.2\\
-SGBM+LR & 1.27 & 7.95 & 72.35 & 66.65 & 117.2\\\bottomrule
+SGBM & 2.47 & 13.91 & 87.17 & 75.08 & 54.0\\
+SGBM+LR & 1.27 & 7.95 & 72.35 & 66.65 & 116.5\\\bottomrule
 \end{tabular}\end{table}
+\subsection{Data, parameter selection and scoring}
+We used 12 distinct quarter-resolution pairs from the public Middlebury v3 training set. Adirondack and Piano provided the only parameter-selection data. Motorcycle, Pipes, Playroom and Recycle formed the initial evaluation and diagnosis group. We reserved ArtL, Jadeplant, Playtable, Shelves, Teddy and Vintage for confirmation after selecting the revised configuration. We excluded lighting variants.
 
-SGBM improved Good-2 over BM on every evaluation scene. Filtering lowered retained disparity MAE on all four, but removed accurate estimates too. Table~\ref{tab:scenes} compares retained depths with reference depth derived from the same calibration and ground-truth disparity. Mean absolute error along $Z$ ranged from 1.8 cm on Recycle to 21.7 cm on Pipes.
-\begin{table}[ht]\centering
-\caption{Filtered reconstruction. Removed Bad-2 is measured among previously valid predictions rejected by LR.}\label{tab:scenes}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lrrrr}\toprule
-Scene & Coverage & Removed & Depth MAE & Cloud\\
- & (\%) & Bad-2 (\%) & (cm) & vertices\\\midrule
+On the two development scenes, we maximized scene-mean Good-2 over BM window widths 5, 9 and 15 and SGBM widths 3, 5 and 7. The selected widths were 15 and 3. For baseline LR we tested $\tau=0.5,1,2$ pixels and required at least 85\% of the raw coverage on average. Only 1 and 2 met that condition. One pixel gave the lower retained mean absolute error (MAE), 1.20 versus 1.24 pixels.
+
+For three-way SGBM we compared eight combinations of input (grayscale or RGB), border extension (on or off) and block width (3 or 5). Grayscale with extension and width 3 gave the highest Good-2. Holding mode, input and window fixed, extension raised development Good-2 from 74.62\% to 80.53\%. We then selected the external threshold that minimized retained MAE while matching or exceeding baseline LR's mean development coverage. Of the same three thresholds, 0.5 pixel won.
+
+Our reference domain is all finite, positive left reference disparities. Coverage counts pixels with predictions over this domain. MAE and Bad-2 (error above two pixels) use only retained reference pixels. Good-2 counts accurate predictions (error at most two pixels) over the entire domain, so a hole earns no credit. We average scene scores equally. Matching times use one OpenCV CPU thread, one warm-up and the median of five runs per scene, excluding file access and rendering. We report SGBM timings from the paired comparison and BM timing from the baseline experiment.
+
+\subsection{What the original check removed}
+Table~\ref{tab:overall} shows the cost of the original reverse check. It reduced retained MAE from 2.47 to 1.27 pixels. Coverage fell from 87.17\% to 72.35\%, and fewer reference pixels were reconstructed within tolerance. On Motorcycle, 60.88\% of the rejected, previously valid predictions were already within two pixels of the reference. Figure~\ref{fig:maps} shows the gaps along the silhouettes and near the image border.
+\begin{figure}[!ht]\centering
+\includegraphics[width=\columnwidth]{comparison.png}
+\caption{Motorcycle stereo pair, reference and baseline disparity maps. The maps share a disparity scale. Gray marks missing values.}\label{fig:maps}
+\end{figure}
+
+\begin{table}[!ht]\centering
+\caption{Baseline LR reconstruction. Rejected Bad-2 is the percentage of rejected predictions whose error exceeded two pixels.}\label{tab:scenes}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+Scene & Coverage & Rejected Bad-2 & Depth MAE & Points\\
+ & (\%) & (\%) & (cm) & \\\midrule
 Motorcycle & 76.92 & 39.12 & 4.9 & 281,668\\
 Pipes & 71.41 & 51.42 & 21.7 & 252,379\\
 Playroom & 66.64 & 45.14 & 3.9 & 223,317\\
 Recycle & 74.41 & 34.09 & 1.8 & 259,683\\\bottomrule
 \end{tabular}\end{table}
+For each retained pixel we also compared its depth with the depth derived from the reference disparity and the same calibration (Table~\ref{tab:scenes}). The cloud includes every finite positive reconstructed depth, including points outside the scored reference mask. Figures~\ref{fig:depth} and~\ref{fig:cloud} show two views of the same reconstruction.
 \begin{figure}[!ht]\centering
 \includegraphics[width=\columnwidth]{depth.png}
-\caption{Motorcycle depth in metres. Gray marks missing depth. The color scale is clipped at the 99th percentile for display.}\end{figure}
+\caption{Motorcycle depth in metres. Gray marks missing depth. The display scale ends at the 99th percentile.}\label{fig:depth}
+\end{figure}
 \begin{figure}[!ht]\centering
-\includegraphics[width=.95\columnwidth]{cloud.png}
-\caption{Oblique view of Motorcycle. Every tenth vertex is shown. Its PLY contains all 281,668 vertices.}\end{figure}
-\section{Discussion}
-Only 39.12\% of the matches rejected on Motorcycle exceeded two pixels of error. The other 60.88\% were already within tolerance. This explains why the filtered result has lower MAE yet reconstructs fewer correct reference pixels. Raw SGBM is preferable when coverage matters most. Filtering is useful when holes are acceptable and individual point depths matter more.
-
-Figure~\ref{fig:pipes} shows where the consistency check removes points in Pipes. Gray areas have no usable error measurement. The gray band on the left is consistent with insufficient search support; its width depends on the scene's disparity range.
+\includegraphics[width=.78\columnwidth,height=1.85in,keepaspectratio]{cloud.png}
+\caption{Motorcycle from an oblique angle. The plot shows every tenth vertex of the 281,668-point baseline LR cloud.}\label{fig:cloud}
+\end{figure}
 \begin{figure}[!ht]\centering
 \includegraphics[width=\columnwidth]{Pipes_error.png}
-\caption{Pipes. The central and right panels show absolute error before and after the LR check on a shared scale. Errors above five pixels are saturated.}\label{fig:pipes}
+\caption{Pipes, with absolute disparity error before and after the baseline reverse check. Both maps saturate at five pixels. Gray indicates missing measurements.}\label{fig:pipes}
 \end{figure}
-Pipes had the highest retained depth error and the highest proportion of bad matches among rejected points. Reverse matching may reject a valid point if the other camera cannot see it or the search lacks support near an image boundary. Conversely, two directions can agree on an incorrect correspondence. The same disparity error also produces different depth errors at different distances because depth depends inversely on $d+\Delta c$.
+Pipes had the largest mean depth error (21.7 cm). Its error maps show one reason to examine coverage alongside error: the wide gray band near the left edge contributes nothing to retained MAE (Fig.~\ref{fig:pipes}).
 
-Our comparison covers four held-out indoor scenes at one resolution, and reference depths are derived from benchmark disparity. Additional lighting conditions and independently measured distances would help establish how well the findings transfer to a physical rig.
-
-\section{Improving border coverage and correspondence}
-The original matcher left a band of missing estimates along the search boundary. Near the left edge a small disparity can still be physically valid even when a full search window cannot be placed. We extended both images on the left by the disparity search width, replicating the nearest column, and cropped the output back to the original view. We explicitly reject $x-d<0$, so a correspondence whose center lies in the synthetic border is discarded. The reverse pass uses the same rule in mirrored coordinates. Border replication can still affect matching costs near the edge.
-
-We switched to OpenCV's three-way SGBM mode with internal disparity consistency of one pixel, prefilter cap 31 and speckle filtering (50 pixels, range 1). On the same two development scenes we compared eight combinations of color or grayscale, border extension on or off, and block size 3 or 5. Good-2 selected grayscale, extension and block size 3. Holding other settings fixed, extension raised development Good-2 from 74.62\% to 80.53\%. RGB with extension reached 79.67\%. Among external thresholds of 0.5, 1 and 2 pixels we selected the smallest retained MAE subject to meeting the original checked method's mean development coverage. This selected 0.5 pixel.
-
+\subsection{Results after optimization}
 \begin{table}[!ht]\centering
-\caption{Original and optimized checked matchers on the same input pairs. Rates are scene averages.}\label{tab:update}
+\caption{Original and optimized LR matchers on identical pairs. MAE is in pixels and rates are percentages.}\label{tab:update}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{llrrrr}\toprule
-Scenes & Method & MAE & Coverage & Good-2 & ms\\
- & & px & \% & \% & \\\midrule
-Original 4 & Original LR & 1.27 & 72.35 & 66.65 & 116.5\\
- & Optimized LR & 0.91 & 81.05 & 76.49 & 104.7\\
-New 6 & Original LR & 2.13 & 61.17 & 52.81 & 100.0\\
- & Optimized LR & 1.42 & 73.01 & 65.95 & 100.7\\\bottomrule
+Group & LR method & MAE & Coverage & Good-2 & ms\\\midrule
+Initial 4 & Original & 1.27 & 72.35 & 66.65 & 116.5\\
+ & Optimized & 0.91 & 81.05 & 76.49 & 104.7\\
+New 6 & Original & 2.13 & 61.17 & 52.81 & 100.0\\
+ & Optimized & 1.42 & 73.01 & 65.95 & 100.7\\\bottomrule
 \end{tabular}\end{table}
-The original four scenes had already informed our diagnosis. We therefore reserved six additional scenes for confirmation: ArtL, Jadeplant, Playtable, Shelves, Teddy and Vintage. Neither they nor their lighting variants were used in parameter selection. All four method variants were timed again in the same experiment. On the new scenes the optimized one-pass method yielded 70.77\% Good-2 in 45.6 ms compared with 63.20\% in 47.4 ms for raw SGBM. The optimized checked mode gave lower retained depth MAE (3.43 cm versus 4.24 cm for original LR). Its runtime was essentially unchanged on this set.
-
+The optimized checked matcher returned more accurate pixels on both groups (Table~\ref{tab:update}). On the six confirmation scenes, Good-2 rose by 13.14 percentage points and retained depth MAE fell from 4.24 to 3.43 cm. The optimized single pass gave the highest Good-2 on this group, 70.77\%, in 45.6 ms. Its retained depth MAE was 5.41 cm. Figure~\ref{fig:pair} locates the extra estimates on Motorcycle, one of the initial four scenes.
 \begin{figure}[!ht]\centering
 \includegraphics[width=\columnwidth]{optimized/paired.png}
-\caption{Motorcycle before and after optimization. Top: disparity in pixels. Bottom: absolute disparity error capped at five pixels. Gray is missing data. The optimized left-view cloud contains 318,902 points.}\end{figure}
-Since each method retains a different pixel set, we repeated the comparison on pixels where both checked matchers returned valid estimates. Mean error there fell from 0.95 to 0.90 pixels on the original scenes and from 1.46 to 1.34 on the new scenes. The reduction held in each of the ten scenes. These gains are smaller than the conditional MAE differences in Table~\ref{tab:update}; both correspondence quality and the selection of returned pixels affect the aggregate. The development ablation isolates border extension under one configuration. Contributions from other simultaneous changes require separate ablations.
+\caption{Motorcycle before and after optimization. Top row: disparity. Bottom row: absolute disparity error, capped at five pixels. The optimized cloud contains 318,902 points.}\label{fig:pair}
+\end{figure}
+
+\section{Discussion}
+A check can remove a correct estimate when the reverse search lacks support. It can also keep an incorrect estimate when both passes agree. The Motorcycle rejection count illustrates the first case. Border extension recovered matches near the image edge, although replication can influence their matching costs. On the development scenes we varied border extension with the other settings fixed. On the ten evaluation scenes we measured the combined effect of the selected changes.
+
+To separate the effect of changing coverage from changes in disparity values, we measured errors again on pixels retained by both LR matchers. On this common support, mean error fell from 0.95 to 0.90 pixels on the initial four scenes and from 1.46 to 1.34 pixels on the new six. It fell on each of the ten scenes. The smaller common-support gains show that changes in which pixels survive also contribute to the overall MAE difference.
+
+These results describe quarter-resolution indoor benchmark images. Our depth reference comes from the supplied disparities. A physical stereo rig with independently measured distances would test the effect of calibration error and changing illumination.
+
 \section{Conclusion}
-For the six new scenes, the optimized checked matcher recovered 13.14 percentage points more reference pixels within two pixels than the original checked matcher. It also reduced errors on shared pixels. The optimized single pass is useful when accurate coverage and speed matter most, while the reverse check favors lower retained error. The experiments cover indoor benchmark scenes at quarter resolution; a physical camera rig remains a separate validation step.
+On six confirmation scenes, the optimized reverse check recovered 65.95\% of reference pixels within two pixels, up from 52.81\%, at roughly 100 ms per pair. For a dense preview, the optimized single pass gave more accurate points overall in 45.6 ms. When the priority was the depth of each retained surface point, the checked version lowered mean depth error from 5.41 to 3.43 cm.
+
 \section{Description of Member Contributions}
-These are the team's assigned project responsibilities.
-\textbf{游翔宇} owns dataset preparation, scene splits, metrics and experimental evaluation.
-\textbf{赵彦青} owns depth and point-cloud visualization, the rotating demo and presentation materials.
-\textbf{吴宇桐} leads the core technical work: disparity estimation, reverse matching, calibrated depth recovery and geometric validation. Final individual contributions will be confirmed at team review.
+Xiangyu You (1230006152) prepared the data, defined the scene splits and metrics, and evaluated the quantitative results. Yanqing Zhao (1230004811) produced the depth maps, point-cloud views, rotating demo and presentation materials. Yutong Wu (1220017548) implemented disparity estimation, reverse matching and calibrated reconstruction, and checked the resulting geometry.
+
 \begin{thebibliography}{5}
 \bibitem{taxonomy} D. Scharstein and R. Szeliski, A taxonomy and evaluation of dense two-frame stereo correspondence algorithms, \emph{Int. J. Computer Vision}, vol. 47, pp. 7--42, 2002.
 \bibitem{sgm} H. Hirschm\"uller, Stereo processing by semiglobal matching and mutual information, \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 30, no. 2, pp. 328--341, 2008.
-\bibitem{opencv} OpenCV, Camera calibration and 3D reconstruction. \url{https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html}.
+\bibitem{opencv} OpenCV, \href{https://docs.opencv.org/4.x/d9/d0c/group__calib3d.html}{Camera calibration and 3D reconstruction}. OpenCV 4.x documentation.
 \bibitem{middlebury} D. Scharstein \emph{et al.}, High-resolution stereo datasets with subpixel-accurate ground truth, \emph{German Conf. Pattern Recognition}, 2014.
 \bibitem{eval3} Middlebury College, Middlebury Stereo Evaluation, Version 3. \url{https://vision.middlebury.edu/stereo/submit3/}.
 \end{thebibliography}
