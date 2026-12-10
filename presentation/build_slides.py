@@ -51,11 +51,10 @@ def slides():
         pages[-1]["items"].append(dict(kind="arrow", box=[x,y,45,20]))
 
     page("Computer vision  /  Final project", "Which stereo matches are worth keeping?")
-    picture(50,157,716,468,"optimized/cloud.png")
-    label(87,635,650,34,"Motorcycle  /  Optimized reconstruction, 318,902 points",18,GRAY)
-    label(790,205,410,75,"Stereo reconstruction on Middlebury",31,TEAL,True)
-    label(790,305,414,100,"We measure how a reverse check changes depth accuracy and surface coverage.",27)
-    label(790,464,425,145,"Xiangyu You   (1230006152)\nYanqing Zhao   (1230004811)\nYutong Wu   (1220017548)",22)
+    picture(55,177,1170,334,"optimized/Motorcycle_reconstruction.png")
+    label(62,525,1150,65,"The motorcycle is closer than the shelves. Turning the cloud reveals the gap between them.",26,INK)
+    label(62,608,1140,35,"Motorcycle   /   318,902 reconstructed points",20,TEAL,True)
+    label(62,656,1140,32,"Xiangyu You (1230006152)     Yanqing Zhao (1230004811)     Yutong Wu (1220017548)",18,GRAY)
 
     page("Dataset and protocol", "Twelve stereo pairs, three different roles")
     for x,count,role,names,job in [

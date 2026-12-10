@@ -104,7 +104,8 @@ def run():
             if method=="Selected+LR":
                 np.save(output/f"{name}_disparity.npy",d)
                 if name in ("Motorcycle","Jadeplant"):
-                    make_cloud(name,imgs[0],d,c,output=output)
+                    make_cloud(name,imgs[0],d,c,output=output,
+                               right_image=imgs[1] if name=="Motorcycle" else None)
             if name=="Motorcycle":
                 if method=="SGBM+LR": base=d.copy()
                 if method=="Selected+LR":

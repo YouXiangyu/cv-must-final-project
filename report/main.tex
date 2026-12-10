@@ -18,7 +18,12 @@ Checking a stereo match from the opposite camera can remove an incorrect depth, 
 \section{Introduction}
 When two rectified cameras see the same point, its horizontal displacement tells us how far away it is. The difficult part is deciding which two pixels represent that point. For example, at the outline of a motorcycle, a pixel on the background may be visible in only one view. Accepting a wrong match places a point at the wrong depth. Rejecting a good one makes a hole in the surface.
 
-We studied both outcomes in two stages. First, we compared block matching (BM), semi-global block matching (SGBM) and SGBM with a left--right consistency check (LR). We counted how many rejected matches had already been accurate. We then examined the missing band near the image border and tested a matcher that extends the search support while checking where each match actually lands. We selected parameters on two development scenes. Six further scenes let us test whether the gains observed on the four scenes used for diagnosis carried over to unfamiliar pairs.
+Figure~\ref{fig:overview} shows the two camera views alongside the metric depth map and the resulting point cloud. We studied both matching outcomes in two stages. First, we compared block matching (BM), semi-global block matching (SGBM) and SGBM with a left--right consistency check (LR). We counted how many rejected matches had already been accurate. We then examined the missing band near the image border and tested a matcher that extends the search support while checking where each match actually lands. We selected parameters on two development scenes. Six further scenes let us test whether the gains observed on the four scenes used for diagnosis carried over to unfamiliar pairs.
+
+\begin{figure*}[!t]\centering
+\includegraphics[width=.98\textwidth]{optimized/Motorcycle_reconstruction.png}
+\caption{Motorcycle, from two input photographs to reconstructed geometry. The left and right cameras see the wheels at slightly different horizontal positions. The optimized LR matcher converts disparity to depth: the motorcycle is nearer (purple) than the shelves (orange), and gray marks missing depth. The last panel shows the same 318,902 colored points rotated by $24^\circ$ about the vertical so the foreground and background separate.}\label{fig:overview}
+\end{figure*}
 
 \section{Related Work}
 Scharstein and Szeliski describe dense stereo in terms of matching cost, aggregation, optimization and refinement \cite{taxonomy}. BM scores local windows, which can span two depths at an object boundary. Hirschm\"uller's semi-global matching combines costs along several paths and penalizes disparity changes \cite{sgm}. We used OpenCV's BM and SGBM implementations \cite{opencv}. The Middlebury images and subpixel reference disparities \cite{middlebury,eval3} let us inspect individual matches as well as score the reconstructed surfaces.
@@ -84,15 +89,7 @@ Pipes & 71.41 & 51.42 & 21.7 & 252,379\\
 Playroom & 66.64 & 45.14 & 3.9 & 223,317\\
 Recycle & 74.41 & 34.09 & 1.8 & 259,683\\\bottomrule
 \end{tabular}\end{table}
-For each retained pixel we also compared its depth with the depth derived from the reference disparity and the same calibration (Table~\ref{tab:scenes}). The cloud includes every finite positive reconstructed depth, including points outside the scored reference mask. Figures~\ref{fig:depth} and~\ref{fig:cloud} show two views of the same reconstruction.
-\begin{figure}[!ht]\centering
-\includegraphics[width=\columnwidth]{depth.png}
-\caption{Motorcycle depth in metres. Gray marks missing depth. The display scale ends at the 99th percentile.}\label{fig:depth}
-\end{figure}
-\begin{figure}[!ht]\centering
-\includegraphics[width=.78\columnwidth,height=1.85in,keepaspectratio]{cloud.png}
-\caption{Motorcycle from an oblique angle. The plot shows every tenth vertex of the 281,668-point baseline LR cloud.}\label{fig:cloud}
-\end{figure}
+For each retained pixel we also compared its depth with the depth derived from the reference disparity and the same calibration (Table~\ref{tab:scenes}). The cloud includes every finite positive reconstructed depth, including points outside the scored reference mask.
 \begin{figure}[!ht]\centering
 \includegraphics[width=\columnwidth]{Pipes_error.png}
 \caption{Pipes, with absolute disparity error before and after the baseline reverse check. Both maps saturate at five pixels. Gray indicates missing measurements.}\label{fig:pipes}

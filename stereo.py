@@ -132,7 +132,7 @@ def tune(dev):
     return selected, records
 
 
-def make_cloud(name, rgb, d, c, output=OUT):
+def make_cloud(name, rgb, d, c, output=OUT, right_image=None):
     K = np.array([row.split() for row in c["cam0"].strip("[]").split(";")], float)
     y, x = np.indices(d.shape)
     z = K[0,0] * float(c["baseline"]) / (d + float(c["doffs"])) / 1000
@@ -148,7 +148,44 @@ def make_cloud(name, rgb, d, c, output=OUT):
     np.save(output / f"{name}_depth_m.npy", z)
     if name == "Motorcycle":
         plot_cloud(points, colors, output)
+    if right_image is not None:
+        plot_reconstruction(rgb, right_image, z, points, colors, output)
     return len(points)
+
+
+def plot_reconstruction(left, right, depth, points, colors, output):
+    """Compare the rectified inputs with metric depth and the same cloud viewed obliquely."""
+    fig, axes = plt.subplots(1, 4, figsize=(14, 3.65))
+    fig.subplots_adjust(left=.012, right=.986, top=.79, bottom=.22, wspace=.09)
+    axes[0].imshow(left)
+    axes[1].imshow(right)
+    # Use the same limits for every displayed pixel, leaving unmatched depths gray.
+    limits = np.floor(np.nanmin(depth)), np.ceil(np.nanpercentile(depth, 99))
+    palette = plt.get_cmap("plasma").with_extremes(bad="#dddddd")
+    depth_image = axes[2].imshow(depth, cmap=palette, vmin=limits[0], vmax=limits[1])
+    # Project all PLY vertices from a camera turned 24 degrees about the vertical.
+    angle = np.deg2rad(24)
+    x, y, z = (points - np.median(points, axis=0)).T
+    horizontal = x * np.cos(angle) + z * np.sin(angle)
+    forward = z * np.cos(angle) - x * np.sin(angle)
+    far_to_near = np.argsort(forward)[::-1]
+    axes[3].scatter(horizontal[far_to_near], -y[far_to_near], c=colors[far_to_near]/255.,
+                    s=.18, linewidths=0, rasterized=True)
+    axes[3].set_aspect("equal")
+    axes[3].margins(.015)
+    for ax, title in zip(axes, ("Left camera", "Right camera", "Depth map", "3D point cloud")):
+        slot = ax.get_position(original=True)
+        fig.text(slot.x0 + slot.width/2, .805, title, ha="center", fontsize=17)
+        ax.axis("off")
+    bounds = axes[2].get_position()
+    bar = fig.colorbar(depth_image, cax=fig.add_axes([bounds.x0+.02, .112, bounds.width-.04, .032]),
+                       orientation="horizontal", ticks=np.arange(limits[0], limits[1]+1))
+    bar.ax.tick_params(labelsize=10, pad=1)
+    bar.set_label("Depth along camera axis (m)", fontsize=10, labelpad=0)
+    fig.text(.25,.94,"INPUT  /  TWO PHOTOGRAPHS",ha="center",color="#006b67",size=13,weight="bold")
+    fig.text(.75,.94,"OUTPUT  /  OPTIMIZED RECONSTRUCTION",ha="center",color="#006b67",size=13,weight="bold")
+    fig.savefig(output/"Motorcycle_reconstruction.png", dpi=170, bbox_inches="tight", pad_inches=.045)
+    plt.close(fig)
 
 
 def plot_cloud(points, colors, output):
