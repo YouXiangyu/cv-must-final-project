@@ -62,7 +62,7 @@ Equal-weight means of the four held-out scenes. Bad-2 counts errors greater than
 - `results/*_disparity.npy` and `*_depth_m.npy` store filtered results in pixels and metres, respectively. NaN marks missing measurements.
 - `results/*.ply` are RGB point clouds in the left-camera frame. Open them in MeshLab or CloudCompare. X points right, Y down, Z forward. The plot uses Z forward and negative Y up for viewing.
 - `diagnostics.py` checks a known 12-pixel translation, the PFM orientation and disparity sign through a photometric warp, depth scale and the PLY vertex count. It measures error among the rejected matches.
-- [Presentation](presentation/Stereo_Reconstruction.pptx) and [speaker notes](presentation/讲稿.md). The six-slide deck uses the spoken paragraphs from the script as speaker notes. Run `python presentation/build_slides.py` with python-pptx 1.0.2 to regenerate it. [Slide PDF](presentation/Stereo_Reconstruction.pdf).
+- [Presentation](presentation/Stereo_Reconstruction.pptx), [speaker notes](presentation/讲稿.md) and [Word script](presentation/讲稿.docx). The seven-slide deck uses the spoken paragraphs from the script as speaker notes. [Slide PDF](presentation/Stereo_Reconstruction.pdf).
 - The [English report source](report/main.tex) follows the supplied IEEEtran journal template. From `report/`, compile twice using XeLaTeX, with IEEEtran, fontspec and Times New Roman installed. [English report PDF](双目重建_游翔宇1230006152_赵彦青1230004811_吴宇桐1220017548.pdf).
 
 ## Member contributions

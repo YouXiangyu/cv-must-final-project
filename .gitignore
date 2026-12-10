@@ -7,4 +7,5 @@ report/*.log
 report/*.out
 report/main.pdf
 .review/
+presentation/build_slides.py
 
